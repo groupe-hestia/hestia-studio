@@ -421,7 +421,7 @@ function planSvg(){hSync();const r=S.r,F=r.fin,L=layout(),H=num(curMur()[2])||25
    if(hasRun){g+=dv(818,0,F.pl?ZPL:0,F.pl?ZPL:'');g+=dv(818,F.pl?ZPL:0,ZC,F.pl?ZC-ZPL:ZC);g+=dv(818,ZC,ZP,EPP)}}
   const grp=[];for(const m of L.low){if(m.k==='jf')continue;const t=m.col?'colonnes':'meubles bas',q=grp[grp.length-1];if(q&&q.t===t&&Math.abs(q.b-m.x)<1)q.b=m.x+m.l;else grp.push({t,a:m.x,b:m.x+m.l})}
   for(const q of grp)g+=dh(q.a,q.b,y(0)+48,(q.b-q.a)+' '+q.t);if(L.high.length)g+=dh(L.high[0].x,L.hEnd,y(0)+72,(L.hEnd-L.high[0].x)+' meubles hauts')}
- return`<svg id="plan" data-sc="${sc}" data-vw="${cot?930:800}" viewBox="${cot?'-70 0 930':'0 0 800'} ${H*sc+(cot?116:60)}" style="width:100%;height:auto;touch-action:none"><defs>
+ return`<svg id="plan" data-sc="${sc}" data-vw="${cot?930:800}" viewBox="${cot?'-70 0 930':'0 0 800'} ${H*sc+(cot?116:60)}" style="display:block;width:100%;height:auto;max-height:76vh;margin:0 auto;touch-action:pan-y"><defs>
   <pattern id="ang" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#eae5dc"/><line x1="0" y1="0" x2="0" y2="10" stroke="#b9b1a4" stroke-width="2"/></pattern>
   <pattern id="gv" width="14" height="60" patternUnits="userSpaceOnUse"><path d="M3 0V60M9 0C8 20 10 40 9 60M12.5 0V60" fill="none" stroke="#000" stroke-opacity=".16" stroke-width=".8"/><path d="M6 0C7 15 5 45 6 60" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".8"/></pattern>
   ${[...TX].map(t=>{const [id,ref,fo]=t.split("|"),I=DTEX[ref]||DIMG[ref],W=(DTEX[ref]?1270:560)*sc,Hh=(DTEX[ref]?1270:1250)*sc;return`<pattern id="${id}" width="${W}" height="${2*Hh}" patternUnits="userSpaceOnUse"${gr==="gh"||fo?' patternTransform="rotate(90)"':''}><image href="${I}" width="${W}" height="${Hh}" preserveAspectRatio="none"/><image href="${I}" width="${W}" height="${Hh}" preserveAspectRatio="none" transform="translate(0 ${2*Hh}) scale(1 -1)"/></pattern>`}).join("")}
@@ -605,7 +605,8 @@ function vSuivi(){if(S.role==='part'){$('#v-suivi').innerHTML='<div class="empty
 function moveTo(i,pos){const M=S.r.mods,isH=k=>CAT[k][1]==='haut',h=isH(M[i][0]),idx=M.map((m,j)=>j).filter(j=>isH(M[j][0])===h),run=idx.map(j=>M[j]),from=idx.indexOf(i),it=run.splice(from,1)[0];
  run.splice(Math.max(0,Math.min(run.length,pos)),0,it);idx.forEach((j,n)=>M[j]=run[n])}
 let drag=null;
-document.addEventListener('pointerdown',e=>{const g=e.target.closest('.mod');if(!g)return;const svg=$('#plan'),k=(+svg.dataset.vw||800)/svg.getBoundingClientRect().width;drag={g,i:+g.dataset.mi,x0:e.clientX,k,sc:+svg.dataset.sc,dx:0};g.classList.add('drag');g.setPointerCapture&&g.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('.mod');if(!g)return;const svg=$('#plan'),bb=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal,k=Math.max((vb.width||+svg.dataset.vw||800)/bb.width,vb.height&&bb.height?vb.height/bb.height:0);drag={g,i:+g.dataset.mi,x0:e.clientX,k,sc:+svg.dataset.sc,dx:0};g.classList.add('drag');g.setPointerCapture&&g.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener('pointercancel',()=>{if(!drag)return;drag.g.removeAttribute('transform');drag.g.classList.remove('drag');drag=null});
 document.addEventListener('pointermove',e=>{if(!drag)return;drag.dx=(e.clientX-drag.x0)*drag.k;drag.g.setAttribute('transform',`translate(${drag.dx} 0)`)});
 document.addEventListener('pointerup',()=>{if(!drag)return;const d=drag;drag=null;if(Math.abs(d.dx)<6){S.selM=d.i;vPlan();return}S.selM=null;
  const M=S.r.mods,isH=k=>CAT[k][1]==='haut',h=isH(M[d.i][0]),c=+d.g.dataset.x+ +d.g.dataset.l/2+d.dx/d.sc;let pos=0;
@@ -674,7 +675,7 @@ function devpOpen(){const old=$('#zoom');if(old)old.remove();const d=document.cr
  document.body.appendChild(d)}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-devp]'))devpOpen()});
 {const _rb=rdvBar;rdvBar=function(){return _rb()+`<div class="pricebox" style="margin:-6px 0 16px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Vous êtes un professionnel ?</b> <span class="muted">Menuisier, agenceur, cuisiniste : vous vendez et vous posez, notre atelier fabrique vos cuisines et agencements sur mesure, avec le suivi de fabrication en ligne.</span><p class="muted" style="margin:6px 0 0">Déjà partenaire ? <a href="partenaire.html">Accéder à l'espace partenaire</a></p></div><button type="button" class="btn" data-devp="1" style="font-size:16px;padding:12px 18px">🤝 Devenir partenaire</button></div></div>`}}
-const BUILD='29b764f8c4',LISTE='hestia-studio:projets:'+ENTREE+':v1',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
+const BUILD='ce1928e552',LISTE='hestia-studio:projets:'+ENTREE+':v1',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
 // --- Mes projets : tout est enregistré sur l'appareil, sans réseau. Un projet ouvert à la fois, les autres en historique. ---
 let PJ={cur:null,list:[]},PJ_DER='';
 const pjCur=()=>PJ.list.find(p=>p.id===PJ.cur),pjStore=()=>{try{localStorage.setItem(LISTE,JSON.stringify(PJ));return true}catch(e){return false}};
