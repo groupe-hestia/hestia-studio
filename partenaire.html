@@ -303,7 +303,7 @@ function zoomPoi(k){const x=POIG.find(p=>p.k===k);const old=$('#zoom');if(old)ol
  d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-zclose]'))d.remove()});document.body.appendChild(d)}
 function poiBox(){return`<div class="decs" style="max-height:none">${POIG.map(x=>`<button type="button" class="dec${S.r.poig===x.k?' on':''}" data-poig="${x.k}">${x.img?`<img src="${x.img}" alt="" style="width:100%;height:70px;object-fit:contain;background:#fff;border-radius:6px">`:'<span style="height:70px;display:grid;place-items:center;background:#fff;border:1px solid var(--line);border-radius:6px;font-size:22px">'+(x.k==='perc'?'● ┄ ●':'⇥')+'</span>'}<b>${esc(x.nom)}</b><small>${x.k==='push'?'ouverture par pression':x.k==='perc'?'façades percées, sans poignée fournie':(x.ref?'Réf. '+x.ref:'')}</small></button>`).join('')}</div>${S.r.poig==='perc'||Object.values(S.r.modsW||{}).flat().some(m=>(m[2]||{}).poi==='perc')?`<div class="pricebox" style="margin-top:10px"><b>Pré-perçage des poignées</b><p class="muted" style="margin:4px 0 8px">Nous perçons les façades, vous posez vos propres poignées. Merci de nous confirmer l'entraxe de perçage (distance entre les deux vis). Pour un bouton à une seule vis, indiquez 0.</p><label>Entraxe de perçage (mm)<input class="num" inputmode="numeric" data-k="poiEnt" value="${esc(S.r.poiEnt||'')}" placeholder="ex. 128, 160, 192…" style="max-width:220px"></label>${S.r.poiEnt?'':'<p style="margin:8px 0 0;color:#b4561c"><b>Entraxe à confirmer</b> avant le lancement en fabrication.</p>'}</div>`:''}`}
 function vReleve(){hSync();const r=S.r;$('#v-releve').innerHTML=`
- <div class="bar"><h2>${S.role==='part'?'Vos mesures':'Relevé chez le client'}</h2><span class="muted">Projet enregistré sur cet appareil</span><button type="button" class="btn" data-newproj="1">Nouveau projet</button></div>
+ <div class="bar"><h2>${S.role==='part'?'Vos mesures':'Relevé chez le client'}</h2><span class="muted" id="pjlab">${esc(pjLabel())}</span><button type="button" class="btn" data-projets="1">Mes projets (${PJ.list.length})</button><button type="button" class="btn" data-newproj="1">Nouveau projet</button></div>
  <div class="card sec"><div class="f w2">${inp('client',S.role==='part'?'Votre nom':'Client',r.client)}${inp('adresse',S.role==='part'?'Adresse du projet':'Adresse du chantier',r.adresse)}</div>
   <fieldset style="margin-top:12px"><legend>Prise de mesures</legend>${seg('mesure',r.mesure,MESURES)}
    <p class="muted" style="margin-top:8px">${r.mesure===MESURES[0]?'MCM passe avec le scanner 3D : les fileurs sont ajustés au mur réel (faux aplombs, faux équerrages) et arrivent prêts à poser. Cette prestation est chiffrée à part, selon le lieu du chantier.':'Le partenaire saisit les cotes ci-dessous : les fileurs sont livrés avec une surcote à recouper sur place.'}</p></fieldset>
@@ -674,25 +674,57 @@ function devpOpen(){const old=$('#zoom');if(old)old.remove();const d=document.cr
  document.body.appendChild(d)}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-devp]'))devpOpen()});
 {const _rb=rdvBar;rdvBar=function(){return _rb()+`<div class="pricebox" style="margin:-6px 0 16px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Vous êtes un professionnel ?</b> <span class="muted">Menuisier, agenceur, cuisiniste : vous vendez et vous posez, notre atelier fabrique vos cuisines et agencements sur mesure, avec le suivi de fabrication en ligne.</span><p class="muted" style="margin:6px 0 0">Déjà partenaire ? <a href="partenaire.html">Accéder à l'espace partenaire</a></p></div><button type="button" class="btn" data-devp="1" style="font-size:16px;padding:12px 18px">🤝 Devenir partenaire</button></div></div>`}}
-const BUILD='f7545b037b',SAUVE='hestia-studio:projet:'+ENTREE+':v2',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
-// --- Le projet est enregistré sur l'appareil : il survit à la fermeture, sans réseau ---
-function pubSave(){try{localStorage.setItem(SAUVE,JSON.stringify({v:1,t:Date.now(),r:S.r,q:S.q}))}catch(e){}}
+const BUILD='29b764f8c4',LISTE='hestia-studio:projets:'+ENTREE+':v1',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
+// --- Mes projets : tout est enregistré sur l'appareil, sans réseau. Un projet ouvert à la fois, les autres en historique. ---
+let PJ={cur:null,list:[]},PJ_DER='';
+const pjCur=()=>PJ.list.find(p=>p.id===PJ.cur),pjStore=()=>{try{localStorage.setItem(LISTE,JSON.stringify(PJ));return true}catch(e){return false}};
+const pjPhoto=()=>{const r=JSON.parse(JSON.stringify(S.r));delete r.mods;delete r.fin;return{r,q:JSON.parse(JSON.stringify(S.q))}};
+const pjVide=r=>!r.client&&!r.adresse&&!(r.murs||[]).some(m=>num(m[1])>0)&&!Object.values(r.modsW||{}).some(a=>a&&a.length)&&!(r.ct||[]).length&&!r.eau&&!r.evac&&!r.elec&&!r.ouv&&!r.electro&&!r.notes;
+const pjNb=r=>Object.values(r.modsW||{}).reduce((n,a)=>n+(a?a.length:0),0);
+const pjDate=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear()+' à '+z(d.getHours())+' h '+z(d.getMinutes())};
+const pjLabel=()=>{const p=pjCur();return p?p.nom+' · enregistré sur cet appareil':'Enregistré sur cet appareil'};
+function pubSave(){try{const ph=pjPhoto(),js=JSON.stringify(ph);let p=pjCur();
+ if(!p){if(pjVide(ph.r))return;let n=PJ.list.length+1;while(PJ.list.some(x=>x.nom==='Projet '+n))n++;p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),nom:'Projet '+n,c:Date.now()};PJ.list.unshift(p);PJ.cur=p.id;PJ_DER=''}
+ if(js===PJ_DER)return;PJ_DER=js;p.r=ph.r;p.q=ph.q;p.t=Date.now();pjStore();const l=document.getElementById('pjlab');if(l)l.textContent=pjLabel();const b=document.querySelector('[data-projets]');if(b)b.textContent='Mes projets ('+PJ.list.length+')'}catch(e){}}
 {let t=0;const bientot=()=>{clearTimeout(t);t=setTimeout(pubSave,600)};for(const ev of ['input','change','click','pointerup','keyup'])document.addEventListener(ev,bientot,true);
  addEventListener('pagehide',pubSave);document.addEventListener('visibilitychange',()=>{if(document.hidden)pubSave()})}
-function pubRestore(){try{localStorage.removeItem('hestia-studio:projet:'+ENTREE+':v1');if(/[?&]reset=1/.test(location.search)){localStorage.removeItem(SAUVE);return false}
- const sv=JSON.parse(localStorage.getItem(SAUVE)||'null');if(!sv||sv.v!==1||!sv.r||!Array.isArray(sv.r.murs)||!sv.r.modsW||typeof sv.r.modsW!=='object')return false;
- for(const k of Object.keys(sv.r))if(k!=='mods'&&k!=='fin')S.r[k]=sv.r[k];
- if(sv.q)Object.assign(S.q,sv.q);return true}catch(e){return false}}
-function pubNew(){const def=JSON.parse(DEF_R);delete def.mods;delete def.fin;Object.assign(def,{modsW:{A:[]},finW:{},wall:'A'});
+function pjApply(p){const def=JSON.parse(DEF_R);delete def.mods;delete def.fin;Object.assign(def,{modsW:{A:[]},finW:{},wall:'A'});
+ const ok=p&&p.r&&Array.isArray(p.r.murs)&&p.r.modsW&&typeof p.r.modsW==='object';if(ok){const r=JSON.parse(JSON.stringify(p.r));delete r.mods;delete r.fin;Object.assign(def,r)}
  for(const k of Object.keys(S.r))if(!(k in def)&&k!=='mods'&&k!=='fin')delete S.r[k];
  for(const k of Object.keys(def))S.r[k]=def[k];
- Object.assign(S.q,JSON.parse(DEF_Q));S.sent=false;S.rdv=0;S.prix=0;S.selM=null;S.ia=null;HIST.length=0;
- if(ENTREE==='part'){S.r.presta='kit';S.q.pose=false}
- pubSave();if(location.hash&&location.hash!=='#releve')location.hash='#releve';else route();scrollTo(0,0);toast('Nouveau projet : commencez par les mesures')}
-function newProjOpen(){const old=$('#zoom');if(old)old.remove();const d=document.createElement('div');d.id='zoom';
- d.innerHTML=`<div class="zbox" style="width:min(480px,96vw)"><h3 style="margin:0 0 6px">Commencer un nouveau projet ?</h3><p class="muted" style="margin:0 0 14px">Le projet en cours sera effacé de cet appareil : mesures, meubles et choix de décors. Cette action ne peut pas être annulée.</p><div class="bar" style="justify-content:flex-end;margin:0"><button type="button" class="btn" data-zclose>Garder mon projet</button><button type="button" class="btn pri" data-newok="1">Nouveau projet vide</button></div></div>`;
- d.addEventListener('click',e=>{e.stopPropagation();if(e.target===d||e.target.closest('[data-zclose]')){d.remove();return}if(e.target.closest('[data-newok]')){d.remove();pubNew()}});
+ Object.assign(S.q,JSON.parse(DEF_Q),ok&&p.q||{});S.sent=false;S.rdv=0;S.prix=0;S.selM=null;S.ia=null;HIST.length=0;
+ if(ENTREE==='part'){S.r.presta='kit';S.q.pose=false}PJ_DER=ok?JSON.stringify(pjPhoto()):'';return ok}
+function pubRestore(){try{const anc=['hestia-studio:projet:'+ENTREE+':v1','hestia-studio:projet:'+ENTREE+':v2'];
+ if(/[?&]reset=1/.test(location.search)){for(const k of [...anc,LISTE])localStorage.removeItem(k);return false}
+ const d=JSON.parse(localStorage.getItem(LISTE)||'null');if(d&&Array.isArray(d.list))PJ={cur:d.cur||null,list:d.list.filter(p=>p&&p.id&&p.r)};
+ const v2=JSON.parse(localStorage.getItem(anc[1])||'null');   // projet unique des versions précédentes : il devient le premier de la liste
+ if(v2&&v2.r&&Array.isArray(v2.r.murs)&&!pjVide(v2.r)&&!PJ.list.length){const r=v2.r;delete r.mods;delete r.fin;PJ.list.push({id:'p'+Date.now().toString(36),nom:'Projet 1',c:v2.t||Date.now(),t:v2.t||Date.now(),r,q:v2.q||{}});PJ.cur=PJ.list[0].id;pjStore()}
+ for(const k of anc)localStorage.removeItem(k);
+ const p=pjCur();return p?pjApply(p):false}catch(e){return false}}
+function pjAller(msg){try{pjStore();const o=document.getElementById('zoom');if(o)o.remove();if(location.hash&&location.hash!=='#releve')location.hash='#releve';else route();scrollTo(0,0);toast(msg)}catch(e){PJ.cur=null;pjApply(null);pjStore();route();toast('Ce projet n\'a pas pu être ouvert')}}
+function pjOuvrir(id){pubSave();const p=PJ.list.find(x=>x.id===id);if(!p)return;PJ.cur=id;pjApply(p);pjAller('« '+p.nom+' » est ouvert')}
+function pubNew(piece,depuis){pubSave();const src=depuis?PJ.list.find(x=>x.id===depuis):{r:pjPhoto().r};
+ const base=piece&&src?JSON.parse(JSON.stringify({client:src.r.client,adresse:src.r.adresse,projet:src.r.projet,mesure:src.r.mesure,murs:src.r.murs,ct:src.r.ct,eau:src.r.eau,evac:src.r.evac,elec:src.r.elec,ouv:src.r.ouv,modsW:{A:[]},finW:{},wall:'A'})):null;
+ PJ.cur=null;pjApply(base?{r:base,q:{}}:null);PJ_DER='';pubSave();
+ pjAller(piece?'Nouveau projet dans la même pièce : murs, prises et ouvertures sont repris':'Nouveau projet : commencez par les mesures')}
+function pjSuppr(id){PJ.list=PJ.list.filter(x=>x.id!==id);if(PJ.cur===id){PJ.cur=null;const p=PJ.list.slice().sort((a,b)=>(b.t||0)-(a.t||0))[0];if(p){PJ.cur=p.id;pjApply(p)}else pjApply(null);pjStore();route()}else pjStore()}
+function newProjOpen(){const old=$('#zoom');if(old)old.remove();const d=document.createElement('div');d.id='zoom';const piece=(S.r.murs||[]).some(m=>num(m[1])>0);
+ d.innerHTML=`<div class="zbox" style="width:min(520px,96vw)"><button class="btn" data-zclose style="float:right">Fermer ✕</button><h3 style="margin:0 0 6px">Nouveau projet</h3><p class="muted" style="margin:0 0 14px">Le projet en cours n'est pas effacé : il reste dans « Mes projets » et vous pourrez le rouvrir.</p><div style="display:grid;gap:8px">${piece?'<button type="button" class="btn pri" data-newok="piece" style="white-space:normal;text-align:left;padding:10px 16px">Même pièce : garder les murs, les prises et les ouvertures</button>':''}<button type="button" class="btn${piece?'':' pri'}" data-newok="vide" style="white-space:normal;text-align:left;padding:10px 16px">Projet vide : une autre pièce, tout est à saisir</button></div></div>`;
+ d.addEventListener('click',e=>{e.stopPropagation();if(e.target===d||e.target.closest('[data-zclose]')){d.remove();return}const b=e.target.closest('[data-newok]');if(b){d.remove();pubNew(b.dataset.newok==='piece')}});
  document.body.appendChild(d)}
+function projetsOpen(){pubSave();const old=$('#zoom');if(old)old.remove();const d=document.createElement('div');d.id='zoom';
+ const dessin=()=>{const L=PJ.list.slice().sort((a,b)=>(b.t||0)-(a.t||0));
+  d.innerHTML=`<div class="zbox" style="width:min(680px,96vw)"><button class="btn" data-zclose style="float:right">Fermer ✕</button><h3 style="margin:0 0 4px">Mes projets</h3><p class="muted" style="margin:0 0 12px">Enregistrés sur cet appareil uniquement. Touchez un nom pour le modifier.</p>${L.length?L.map(p=>{const murs=(p.r.murs||[]).filter(m=>num(m[1])>0).length,nb=pjNb(p.r),ici=p.id===PJ.cur;
+   return`<div class="pricebox" style="margin:0 0 10px;padding:12px${ici?';border-color:var(--wood)':''}"><input data-pjnom="${p.id}" value="${esc(p.nom)}" aria-label="Nom du projet" style="width:100%;font-weight:700;font-size:17px;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;background:var(--bg)"><p class="muted" style="margin:6px 0 8px">${esc(p.r.projet||'Projet')}${p.r.client?' · '+esc(p.r.client):''} · ${murs} mur${murs>1?'s':''} · ${nb} meuble${nb>1?'s':''} · modifié le ${pjDate(p.t||p.c)}</p><div class="bar" style="margin:0">${ici?'<span class="muted" style="font-weight:600;color:var(--ok)">✓ Projet ouvert</span>':`<button type="button" class="btn pri" data-pjopen="${p.id}">Ouvrir</button>`}<button type="button" class="btn" data-pjpiece="${p.id}"${murs?'':' disabled'}>Nouveau projet dans cette pièce</button><button type="button" class="btn danger" data-pjdel="${p.id}" style="margin-left:auto">Supprimer</button></div></div>`}).join(''):'<p>Aucun projet enregistré pour l\'instant. Dès que vous saisissez une mesure ou un nom, le projet est enregistré ici.</p>'}<div class="bar" style="margin:6px 0 0;justify-content:flex-end"><button type="button" class="btn" data-pjnew="1">Nouveau projet</button></div></div>`};
+ dessin();
+ d.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('[data-pjnom]');if(i){const p=PJ.list.find(x=>x.id===i.dataset.pjnom);if(p){p.nom=i.value.trim().slice(0,60)||p.nom;i.value=p.nom;pjStore();const l=document.getElementById('pjlab');if(l)l.textContent=pjLabel()}}});
+ d.addEventListener('click',e=>{e.stopPropagation();if(e.target===d||e.target.closest('[data-zclose]')){d.remove();return}
+  let b=e.target.closest('[data-pjopen]');if(b){pjOuvrir(b.dataset.pjopen);return}
+  b=e.target.closest('[data-pjpiece]');if(b){pubNew(true,b.dataset.pjpiece);return}
+  b=e.target.closest('[data-pjnew]');if(b){d.remove();newProjOpen();return}
+  b=e.target.closest('[data-pjdel]');if(b){if(!b.classList.contains('arm')){for(const x of d.querySelectorAll('.arm')){x.classList.remove('arm');x.textContent='Supprimer'}b.classList.add('arm');b.textContent='Confirmer la suppression';return}pjSuppr(b.dataset.pjdel);dessin();const btn=document.querySelector('[data-projets]');if(btn)btn.textContent='Mes projets ('+PJ.list.length+')';const l=document.getElementById('pjlab');if(l)l.textContent=pjLabel()}});
+ document.body.appendChild(d)}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-projets]'))projetsOpen()});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-newproj]'))newProjOpen()});
 // --- Hors ligne et mises à jour : l'appli tourne sans réseau et se met à jour dès qu'il revient ---
 function majPrete(){if(document.getElementById('majbar'))return;pubSave();
@@ -700,9 +732,9 @@ function majPrete(){if(document.getElementById('majbar'))return;pubSave();
  if(document.hidden||(!occupe&&Date.now()-T0<15000)){location.reload();return}
  const b=document.createElement('div');b.id='majbar';b.setAttribute('role','status');b.innerHTML='<span>Une nouvelle version est prête.</span><button type="button">Mettre à jour</button>';
  b.querySelector('button').addEventListener('click',()=>{pubSave();location.reload()});document.body.appendChild(b)}
-if('serviceWorker' in navigator&&location.protocol!=='file:'){const sw=navigator.serviceWorker,avait=!!sw.controller;
+if('serviceWorker' in navigator&&location.protocol!=='file:'){const sw=navigator.serviceWorker;let avait=!!sw.controller;
  sw.addEventListener('message',e=>{if(e.data&&e.data.type==='build'&&e.data.build!==BUILD)majPrete()});
- sw.addEventListener('controllerchange',()=>{if(avait&&sw.controller)sw.controller.postMessage({type:'build?'})});
+ sw.addEventListener('controllerchange',()=>{if(avait&&sw.controller)sw.controller.postMessage({type:'build?'});avait=true});
  sw.register('sw.js').then(reg=>{const verif=()=>{if(navigator.onLine!==false)reg.update().catch(()=>{})};
   addEventListener('online',verif);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verif()});setInterval(verif,20*60*1000)}).catch(()=>{})}
 {const ns=document.getElementById('netst'),maj=()=>{ns.hidden=navigator.onLine!==false};addEventListener('online',maj);addEventListener('offline',maj);maj()}
@@ -717,6 +749,6 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){const sw=navigator
  addEventListener('appinstalled',()=>{dp=null;note();ib.hidden=true});
  for(const m of ['standalone','minimal-ui'])try{matchMedia('(display-mode: '+m+')').addEventListener('change',maj)}catch(e){}}
 S.role=ENTREE;const RESTAURE=pubRestore();if(ENTREE==='part'){S.r.presta='kit';S.q.pose=false}
-try{route()}catch(e){if(RESTAURE){try{localStorage.removeItem(SAUVE)}catch(_){}location.reload()}else throw e}
+try{route()}catch(e){if(RESTAURE){PJ.cur=null;pjStore();location.reload()}else throw e}
 
 </script></body></html>
