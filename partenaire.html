@@ -804,7 +804,20 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.closest||!t.closest
 document.addEventListener('pointerup',()=>{if(drag&&Math.abs(drag.dx)>=6){snap();lastEl=null}},true);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&window._v==='plan'&&!(e.target.matches&&e.target.matches('input,textarea'))){e.preventDefault();undo()}});
 const PUB=true,ENTREE="conf",MAIL_MCM="contact@groupehestia.fr";
-function pubMail(sujet,lignes){const body=lignes.join('\n').slice(0,1900);location.href='mailto:'+MAIL_MCM+'?subject='+encodeURIComponent(sujet)+'&body='+encodeURIComponent(body)}
+// Compteur de fréquentation anonyme (Umami) : seuls partent l'entrée (particulier / partenaire), l'étape affichée et le nom de l'action.
+// Jamais le projet, le client, les prix, ni l'adresse complète de la page ; aucun cookie, rien d'écrit sur l'appareil pour compter.
+// « ?compteur=non » exclut un appareil (celui de l'atelier), « ?compteur=oui » le remet.
+const STAT_ID="0bf2c11e-47f3-400b-bd0c-6dacf8a3046b",STAT_URL='https://gateway.umami.is/api/send',STAT_HOTES=['groupe-hestia.github.io'],STAT_CLE='hestia-studio:compteur';let statJeton='',statDer=null;
+const statOff=()=>{try{return localStorage.getItem(STAT_CLE)==='non'}catch(e){return false}};
+function stat(nom,page){try{if(!STAT_ID||!STAT_HOTES.includes(location.hostname)||window.top!==window||statOff())return;
+ const ent=ENTREE==='part'?'particulier':'partenaire';let ref='';try{const o=document.referrer?new URL(document.referrer).origin:'';if(o&&o!==location.origin)ref=o+'/'}catch(e){}
+ const p={website:STAT_ID,hostname:location.hostname,screen:screen.width+'x'+screen.height,language:navigator.language||'',title:'Hestia Studio – '+ent+(page?' – '+page:''),url:'/'+ent+(page?'/'+page:''),referrer:ref};if(nom)p.name=nom;
+ const h={'Content-Type':'application/json','x-umami-website-id':STAT_ID,'x-umami-hostname':location.hostname};if(statJeton)h['x-umami-cache']=statJeton;
+ fetch(STAT_URL,{method:'POST',keepalive:true,credentials:'omit',headers:h,body:JSON.stringify({type:'event',payload:p})}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.cache)statJeton=j.cache}).catch(()=>{})}catch(e){}}
+const statVue=()=>['releve','plan','chiffrage','suivi'].includes(window._v)?window._v:'releve';
+function statPage(){const v=statVue();if(v===statDer)return;statDer=v;stat('',v)}
+{const m=/[?&]compteur=(oui|non)\b/.exec(location.search);if(m)try{if(m[1]==='non')localStorage.setItem(STAT_CLE,'non');else localStorage.removeItem(STAT_CLE);setTimeout(()=>toast(m[1]==='non'?'Cet appareil n\'est plus compté dans les statistiques':'Cet appareil est de nouveau compté dans les statistiques'),700)}catch(e){}}
+function pubMail(sujet,lignes){stat(/^Demande de prix/.test(sujet)?'demande-de-prix':/^Demande de rendez-vous/.test(sujet)?'rendez-vous':/^Devenir partenaire/.test(sujet)?'devenir-partenaire':'autre-e-mail',statVue());const body=lignes.join('\n').slice(0,1900);location.href='mailto:'+MAIL_MCM+'?subject='+encodeURIComponent(sujet)+'&body='+encodeURIComponent(body)}
 
 const planNom=()=>'plan-'+(String(S.r.projet||'projet')+(S.r.client?'-'+S.r.client:'')).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)+'.html';
 function ficheTech(){const r=S.r,sv=r.wall,o=[],f=v=>String(Math.round(num(v)));
@@ -854,7 +867,7 @@ function pubDemande(){S.planJ=true;const old=$('#zoom');if(old)old.remove();cons
  d.addEventListener('click',e=>{e.stopPropagation();const t=e.target;if(t===d||t.closest('[data-zclose]')){d.remove();return}
   if(t.closest('[data-dmsans]')){d.remove();S.planJ=false;pubDemMail(n?'non':'');return}
   if(t.closest('[data-dmok]')&&F&&F.length){try{if(navigator.clipboard)navigator.clipboard.writeText(MAIL_MCM).catch(()=>{})}catch(er){}
-   if(part){PJ_LIEN_ON=true;const tx=pubDemTxt(n?'joint':'');PJ_LIEN_ON=false;navigator.share({files:F,title:tx.sujet,text:'À envoyer à : '+MAIL_MCM+'\n\n'+tx.L.join('\n')}).then(()=>{d.remove();S.sent=true;vChiffrage();toast('Demande préparée avec les photos : envoyez l\'e-mail à '+MAIL_MCM)}).catch(er=>{if(er&&er.name==='AbortError'){toast('Envoi annulé : rien n\'est parti');return}part=false;dmEtat();toast('Le partage n\'a pas fonctionné sur cet appareil')});return}
+   if(part){PJ_LIEN_ON=true;const tx=pubDemTxt(n?'joint':'');PJ_LIEN_ON=false;navigator.share({files:F,title:tx.sujet,text:'À envoyer à : '+MAIL_MCM+'\n\n'+tx.L.join('\n')}).then(()=>{stat('demande-de-prix',statVue());d.remove();S.sent=true;vChiffrage();toast('Demande préparée avec les photos : envoyez l\'e-mail à '+MAIL_MCM)}).catch(er=>{if(er&&er.name==='AbortError'){toast('Envoi annulé : rien n\'est parti');return}part=false;dmEtat();toast('Le partage n\'a pas fonctionné sur cet appareil')});return}
    d.remove();pubDemMail(n?'dl':'');F.forEach((f,k)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()},700+k*350))}});
  const dmEtat=()=>{const st=d.querySelector('#dmst'),ok=d.querySelector('[data-dmok]');if(!st)return;const manq=n-F.length,mq=manq>0?`<p class="muted" style="color:var(--bad,#b3261e)">${manq} photo${manq>1?'s ne sont':' n\'est'} plus sur cet appareil : reprenez-${manq>1?'les':'la'} dans le relevé si besoin.</p>`:'';
   if(!F.length){st.innerHTML='<p class="muted">Les photos ne sont plus sur cet appareil : la demande partira sans elles.</p>';ok.hidden=true;return}
@@ -867,7 +880,7 @@ function devpOpen(){const old=$('#zoom');if(old)old.remove();const d=document.cr
  document.body.appendChild(d)}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-devp]'))devpOpen()});
 {const _rb=rdvBar;rdvBar=function(){return _rb()+`<div class="pricebox" style="margin:-6px 0 16px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Vous êtes un professionnel ?</b> <span class="muted">Menuisier, agenceur, cuisiniste : vous vendez et vous posez, notre atelier fabrique vos cuisines et agencements sur mesure, avec le suivi de fabrication en ligne.</span><p class="muted" style="margin:6px 0 0">Déjà partenaire ? <a href="partenaire.html">Accéder à l'espace partenaire</a></p></div><button type="button" class="btn" data-devp="1" style="font-size:16px;padding:12px 18px">🤝 Devenir partenaire</button></div></div>`}}
-const BUILD='53b3d0ad4b',LISTE='hestia-studio:projets:'+ENTREE+':v1',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
+const BUILD='8b30201c1b',LISTE='hestia-studio:projets:'+ENTREE+':v1',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
 // --- Mes projets : tout est enregistré sur l'appareil, sans réseau. Un projet ouvert à la fois, les autres en historique. ---
 let PJ={cur:null,list:[]},PJ_DER='';
 const pjCur=()=>PJ.list.find(p=>p.id===PJ.cur),pjStore=()=>{try{localStorage.setItem(LISTE,JSON.stringify(PJ));return true}catch(e){return false}};
@@ -936,14 +949,15 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){const sw=navigator
  installee=()=>['standalone','minimal-ui','fullscreen','window-controls-overlay'].some(m=>matchMedia('(display-mode: '+m+')').matches)||navigator.standalone===true,
  recente=()=>{try{return Date.now()-(+localStorage.getItem(CLE)||0)<7*864e5}catch(e){return false}},note=()=>{try{localStorage.setItem(CLE,String(Date.now()))}catch(e){}},
  maj=()=>{ib.hidden=!dp||installee()||recente()};
- if(installee())note();
+ if(installee()){note();setTimeout(()=>stat('ouverture-appli-installee',statVue()),1500)}
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;maj()});
  ib.addEventListener('click',async()=>{if(!dp)return;const p=dp;dp=null;ib.hidden=true;p.prompt();const c=await p.userChoice;if(c&&c.outcome==='accepted'){note();toast('Application installée : retrouvez Hestia Studio sur votre écran d\'accueil')}});
- addEventListener('appinstalled',()=>{dp=null;note();ib.hidden=true});
+ addEventListener('appinstalled',()=>{stat('installation',statVue());dp=null;note();ib.hidden=true});
  for(const m of ['standalone','minimal-ui'])try{matchMedia('(display-mode: '+m+')').addEventListener('change',maj)}catch(e){}}
 const LIEN0=/^#projet=/.test(location.hash)?location.hash:'';if(LIEN0)try{history.replaceState(null,'',location.pathname+location.search+'#releve')}catch(e){}
 S.role=ENTREE;const RESTAURE=pubRestore();setTimeout(()=>{try{const ids=(S.r.phm||[]).map(q=>q.id);for(const en of ['part','conf']){try{const j=JSON.parse(localStorage.getItem('hestia-studio:projets:'+en+':v1')||'null');if(j&&j.list)for(const x of j.list)for(const q of ((x.r||{}).phm||[]))ids.push(q.id)}catch(e){}}phGC(ids)}catch(e){}},8000);if(ENTREE==='part'){if(!RESTAURE)S.r.presta='kit';S.q.pose=false}
 try{route()}catch(e){if(RESTAURE){PJ.cur=null;pjStore();location.reload()}else throw e}
 if(LIEN0)pjDepuisLien(LIEN0);addEventListener('hashchange',()=>{if(/^#projet=/.test(location.hash))pjDepuisLien(location.hash)});
+statPage();addEventListener('hashchange',()=>setTimeout(statPage,0));
 
 </script></body></html>
