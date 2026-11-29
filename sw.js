@@ -1,6 +1,6 @@
 // Hestia Studio : l'application fonctionne sans réseau et se met à jour dès qu'il revient.
 // Réseau d'abord ; sans réponse au bout de 3,5 s (ou hors ligne), la copie enregistrée sur l'appareil.
-const BUILD='0c89f486b7';
+const BUILD='e1fef55405';
 const CACHE='hestia-studio-v2';
 const PETITS=['manifest.webmanifest','manifest-partenaire.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 const cle=u=>{const p=new URL(u,self.location).pathname;return p.endsWith('/')?p+'index.html':p};
