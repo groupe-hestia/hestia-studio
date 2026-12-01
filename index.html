@@ -196,6 +196,9 @@ table.q input{width:90px;text-align:right}
 .dec-ed{margin-top:10px;border:1.5px solid #1f6feb;border-radius:10px;padding:10px 12px;background:var(--card)}
 #decsvg [data-decg]:hover polygon{stroke:#1f6feb}
 .dec-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+/* Bascule conception simplifiée / mode expert : toujours en couleur */
+.btn[data-sxmode]{background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:700}
+.btn[data-sxmode]:hover{background:#1a5fd0;border-color:#1a5fd0}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script><style>
 .plink{display:inline-block;margin-left:10px;color:#fff;font-size:14px;text-decoration:underline;white-space:nowrap}
 .top{background:#062238}
@@ -1284,7 +1287,7 @@ function devpOpen(){const old=$('#zoom');if(old)old.remove();const d=document.cr
  document.body.appendChild(d)}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-devp]'))devpOpen()});
 {const _rb=rdvBar;rdvBar=function(){return _rb()+`<div class="pricebox" style="margin:-6px 0 16px"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>Vous êtes un professionnel ?</b> <span class="muted">Menuisier, agenceur, cuisiniste : vous vendez et vous posez, notre atelier fabrique vos cuisines et agencements sur mesure, avec le suivi de fabrication en ligne.</span><p class="muted" style="margin:6px 0 0">Déjà partenaire ? <a href="partenaire.html">Accéder à l'espace partenaire</a></p></div><button type="button" class="btn" data-devp="1" style="font-size:16px;padding:12px 18px">🤝 Devenir partenaire</button></div></div>`}}
-const BUILD='6e0f905b88',LISTE='hestia-studio:projets:'+ENTREE+':v1',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
+const BUILD='3c66ff1924',LISTE='hestia-studio:projets:'+ENTREE+':v1',DEF_R=JSON.stringify(S.r),DEF_Q=JSON.stringify(S.q),T0=Date.now();
 // --- Mes projets : tout est enregistré sur l'appareil, sans réseau. Un projet ouvert à la fois, les autres en historique. ---
 let PJ={cur:null,list:[]},PJ_DER='';
 const pjCur=()=>PJ.list.find(p=>p.id===PJ.cur),pjStore=()=>{try{localStorage.setItem(LISTE,JSON.stringify(PJ));return true}catch(e){return false}};
